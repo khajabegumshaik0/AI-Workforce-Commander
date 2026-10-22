@@ -94,10 +94,12 @@ d:/major project/
 │   ├── METHODOLOGY.md       # Mathematical formulas & scientometric models
 │   ├── BASE_PAPER_COMPARISON.md # Paper comparison & limitations disclosure
 │   └── API.md               # REST API endpoints reference
-├── docker-compose.yml       # Docker container orchestration
+├── start.bat                # 1-Click Windows Native Launcher
+├── start.ps1                # PowerShell Native Launcher
 ├── .env.example             # Environment template
 └── README.md
 ```
+
 
 ---
 
@@ -177,13 +179,20 @@ Then in the web interface, click **Upload CSV Dataset** and select `data/raw/ope
 
 ---
 
-### 5. Running with Docker Compose (Optional)
+### 5. Native 1-Click Launcher (Windows)
 
-If Docker is available:
+To launch both the FastAPI backend and the React frontend simultaneously without Docker, simply double-click or run:
 
-```bash
-docker-compose up --build
+```cmd
+start.bat
 ```
+
+Or from PowerShell:
+
+```powershell
+./start.ps1
+```
+
 
 ---
 
