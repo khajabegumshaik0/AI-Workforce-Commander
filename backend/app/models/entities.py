@@ -1,9 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import (
     Column, Integer, String, Float, Text, Boolean, DateTime, ForeignKey, Table, UniqueConstraint, Index
 )
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 class Dataset(Base):
     __tablename__ = "datasets"
@@ -20,7 +23,7 @@ class Dataset(Base):
     year_max = Column(Integer, nullable=True)
     is_sample = Column(Boolean, default=False)
     checksum = Column(String(64), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     publications = relationship("Publication", back_populates="dataset", cascade="all, delete-orphan")
     authors = relationship("Author", back_populates="dataset", cascade="all, delete-orphan")
@@ -41,7 +44,7 @@ class Publication(Base):
     source_venue = Column(String(255), nullable=True)
     document_type = Column(String(100), default="article")
     citation_count = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     dataset = relationship("Dataset", back_populates="publications")
     authors = relationship("PublicationAuthor", back_populates="publication", cascade="all, delete-orphan")
@@ -86,7 +89,7 @@ class AnalysisRun(Base):
     status = Column(String(50), default="completed")  # pending, completed, failed
     config_json = Column(Text, nullable=True)  # JSON string of parameters used
     network_stats_json = Column(Text, nullable=True)  # JSON summary of graph statistics
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     dataset = relationship("Dataset", back_populates="analyses")
     metrics = relationship("AuthorMetric", back_populates="analysis", cascade="all, delete-orphan")
@@ -132,6 +135,6 @@ class ReportMetadata(Base):
     file_path = Column(String(512), nullable=False)
     format = Column(String(20), default="PDF")
     summary_text = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     analysis = relationship("AnalysisRun", back_populates="reports")

@@ -213,3 +213,4 @@ Tests cover:
 - TOPSIS vector-normalization, cost criteria, and invalid weights
 - CSV validation, duplicate detection, and title normalization
 - End-to-end API vertical slice verification
+# AI-Workforce-Commander

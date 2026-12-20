@@ -338,3 +338,96 @@ def preprocess_and_clean_dataset(
         "checksum": compute_file_checksum(output_file_path),
         "cleaned_records": cleaned_records
     }
+
+def sync_dataset_records_to_db(
+    db: Any,
+    dataset_id: int,
+    records: List[Dict[str, Any]],
+    delimiter: str = ";"
+) -> Dict[str, int]:
+    """
+    Populates the relational entities: Publication, Author, and PublicationAuthor
+    for a given Dataset in the database.
+    Ensures relational integrity and foreign key linkages.
+    """
+    from app.models.entities import Author, Publication, PublicationAuthor
+
+    # Clear existing publications and authors for this dataset
+    db.query(Publication).filter(Publication.dataset_id == dataset_id).delete(synchronize_session=False)
+    db.query(Author).filter(Author.dataset_id == dataset_id).delete(synchronize_session=False)
+    db.flush()
+
+    author_cache: Dict[str, Author] = {}
+
+    for idx, rec in enumerate(records, start=1):
+        year_val = None
+        if rec.get("publication_year"):
+            try:
+                year_val = int(float(rec["publication_year"]))
+            except ValueError:
+                pass
+
+        citations = 0
+        if rec.get("citation_count"):
+            try:
+                citations = int(float(rec["citation_count"]))
+            except ValueError:
+                pass
+
+        pub = Publication(
+            dataset_id=dataset_id,
+            publication_id=rec.get("publication_id") or f"PUB{idx:04d}",
+            title=rec.get("title", "").strip(),
+            doi=rec.get("doi") or None,
+            publication_year=year_val,
+            abstract=rec.get("abstract") or None,
+            keywords_raw=rec.get("keywords") or None,
+            source_venue=rec.get("source") or None,
+            document_type=rec.get("document_type") or "article",
+            citation_count=citations
+        )
+        db.add(pub)
+        db.flush()
+
+        raw_authors = rec.get("authors", "")
+        if isinstance(raw_authors, str):
+            authors_list = parse_delimiter_separated(raw_authors, delimiter)
+        elif isinstance(raw_authors, list):
+            authors_list = raw_authors
+        else:
+            authors_list = []
+
+        affil = rec.get("affiliations", "")
+
+        for order, author_name in enumerate(authors_list, start=1):
+            norm_name = normalize_author_name(author_name)
+            if not norm_name:
+                continue
+
+            if norm_name not in author_cache:
+                author_obj = Author(
+                    dataset_id=dataset_id,
+                    name=author_name,
+                    normalized_name=norm_name,
+                    affiliation=affil or None
+                )
+                db.add(author_obj)
+                db.flush()
+                author_cache[norm_name] = author_obj
+            else:
+                author_obj = author_cache[norm_name]
+
+            link = PublicationAuthor(
+                publication_id=pub.id,
+                author_id=author_obj.id,
+                author_order=order
+            )
+            db.add(link)
+
+    db.commit()
+
+    return {
+        "publications_count": len(records),
+        "authors_count": len(author_cache)
+    }
+

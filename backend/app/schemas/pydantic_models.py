@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 # Dataset Schemas
 class ColumnMapping(BaseModel):
@@ -54,8 +54,7 @@ class DatasetResponse(BaseModel):
     checksum: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class DatasetSummary(BaseModel):
     id: int

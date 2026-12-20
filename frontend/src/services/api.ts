@@ -72,6 +72,8 @@ export const api = {
     }),
   getDatasetSummary: (id: number) =>
     request<DatasetSummary>(`/datasets/${id}/summary`),
+  getDatasetPreview: (id: number, limit: number = 20) =>
+    request<any[]>(`/datasets/${id}/preview?limit=${limit}`),
   getCleanedDownloadUrl: (id: number) => `${API_BASE}/datasets/${id}/download-cleaned`,
 
   // Analysis

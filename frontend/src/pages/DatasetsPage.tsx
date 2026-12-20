@@ -7,13 +7,7 @@ import { Badge } from '../components/ui/Badge';
 import {
   Upload,
   Database,
-  FileCheck,
-  CheckCircle,
-  Download,
-  Terminal,
-  ExternalLink,
   Table as TableIcon,
-  HelpCircle,
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -23,7 +17,29 @@ export const DatasetsPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'datasets' | 'openalex'>('datasets');
+  const [previewDatasetId, setPreviewDatasetId] = useState<number | null>(null);
+  const [previewRecords, setPreviewRecords] = useState<any[]>([]);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleTogglePreview = async (datasetId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (previewDatasetId === datasetId) {
+      setPreviewDatasetId(null);
+      return;
+    }
+    setPreviewDatasetId(datasetId);
+    setIsPreviewLoading(true);
+    try {
+      const records = await api.getDatasetPreview(datasetId, 10);
+      setPreviewRecords(records);
+    } catch (err) {
+      console.error(err);
+      setPreviewRecords([]);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -149,12 +165,64 @@ export const DatasetsPage: React.FC = () => {
                         <p className="text-xs text-slate-400">{d.source}</p>
                       </div>
 
-                      <Link to="/preprocessing">
-                        <Button size="sm" variant="outline" className="text-xs">
-                          Preprocess & Clean
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs"
+                          icon={<TableIcon className="w-3.5 h-3.5" />}
+                          onClick={(e) => handleTogglePreview(d.id, e)}
+                        >
+                          {previewDatasetId === d.id ? 'Hide Records' : 'Preview Records'}
                         </Button>
-                      </Link>
+                        <Link to="/preprocessing" onClick={(e) => e.stopPropagation()}>
+                          <Button size="sm" variant="outline" className="text-xs">
+                            Preprocess & Clean
+                          </Button>
+                        </Link>
+                      </div>
                     </div>
+
+                    {previewDatasetId === d.id && (
+                      <div className="mt-4 pt-3 border-t border-slate-800" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold text-slate-300">
+                            Publication Records Preview ({previewRecords.length} records)
+                          </span>
+                          <span className="text-[10px] text-teal-400 font-mono">Sample rows</span>
+                        </div>
+                        {isPreviewLoading ? (
+                          <div className="text-xs text-slate-400 py-4 text-center">Loading preview records...</div>
+                        ) : previewRecords.length === 0 ? (
+                          <div className="text-xs text-slate-400 py-3 text-center">No preview records available</div>
+                        ) : (
+                          <div className="overflow-x-auto max-h-60 rounded border border-slate-800 bg-slate-950/60">
+                            <table className="w-full text-left text-[11px] text-slate-300">
+                              <thead className="bg-slate-900 text-slate-400 uppercase text-[9px] sticky top-0">
+                                <tr>
+                                  <th className="px-3 py-1.5">ID</th>
+                                  <th className="px-3 py-1.5">Title</th>
+                                  <th className="px-3 py-1.5">Authors</th>
+                                  <th className="px-3 py-1.5">Year</th>
+                                  <th className="px-3 py-1.5">Citations</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-800/60">
+                                {previewRecords.map((r, i) => (
+                                  <tr key={i} className="hover:bg-slate-900/50">
+                                    <td className="px-3 py-1.5 font-mono text-slate-400">{r.publication_id || `PUB${i+1}`}</td>
+                                    <td className="px-3 py-1.5 font-medium text-slate-200 max-w-xs truncate">{r.title}</td>
+                                    <td className="px-3 py-1.5 text-slate-400 max-w-xs truncate">{r.authors}</td>
+                                    <td className="px-3 py-1.5">{r.publication_year || '—'}</td>
+                                    <td className="px-3 py-1.5 font-mono text-teal-400">{r.citation_count ?? 0}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-3 gap-3 my-4 pt-3 border-t border-slate-800 text-xs">
                       <div>

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 from typing import Any, Dict, List
 from reportlab.lib import colors
@@ -84,7 +84,7 @@ def generate_pdf_report(
     story.append(Spacer(1, 4))
     story.append(Paragraph("Base-Paper Analytical Replication: Co-Authorship SNA, Communities & TOPSIS Ranking", subtitle_style))
     story.append(Spacer(1, 8))
-    story.append(Paragraph(f"<b>Generated:</b> {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')} &nbsp;|&nbsp; <b>Reproducibility Standard:</b> v1.0", callout_style))
+    story.append(Paragraph(f"<b>Generated:</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')} &nbsp;|&nbsp; <b>Reproducibility Standard:</b> v1.0", callout_style))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#0d9488"), spaceBefore=8, spaceAfter=14))
 
     # 1. Dataset Provenance & Preprocessing Decisions

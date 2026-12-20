@@ -18,6 +18,7 @@ from app.schemas.pydantic_models import (
 from app.services.dataset_service import (
     compute_file_checksum,
     preprocess_and_clean_dataset,
+    sync_dataset_records_to_db,
     validate_csv_dataset,
 )
 
@@ -45,6 +46,13 @@ def load_sample_dataset(db: Session = Depends(get_db)):
     # Check if sample already loaded in DB
     existing = db.query(Dataset).filter(Dataset.is_sample == True).first()
     if existing and os.path.exists(existing.file_path):
+        pub_count = db.query(Publication).filter(Publication.dataset_id == existing.id).count()
+        if pub_count == 0:
+            target_path = existing.cleaned_file_path or existing.file_path
+            if os.path.exists(target_path):
+                from app.api.v1.analysis import load_records_from_csv
+                records = load_records_from_csv(target_path)
+                sync_dataset_records_to_db(db, existing.id, records)
         return existing
 
     checksum = compute_file_checksum(sample_path)
@@ -70,6 +78,10 @@ def load_sample_dataset(db: Session = Depends(get_db)):
     db.add(dataset)
     db.commit()
     db.refresh(dataset)
+
+    # Sync relational publication and author entities to DB
+    sync_dataset_records_to_db(db, dataset.id, clean_stats["cleaned_records"])
+
     return dataset
 
 @router.post("/upload", response_model=DatasetResponse)
@@ -178,6 +190,15 @@ def preprocess_dataset(
 
     db.commit()
     db.refresh(dataset)
+
+    # Sync relational publication and author entities to DB
+    sync_dataset_records_to_db(
+        db,
+        dataset.id,
+        clean_stats["cleaned_records"],
+        delimiter=options.delimiter if options else ";"
+    )
+
     return dataset
 
 @router.get("/{dataset_id}/summary", response_model=DatasetSummary)
@@ -259,3 +280,52 @@ def download_cleaned_dataset(dataset_id: int, db: Session = Depends(get_db)):
         media_type="text/csv",
         filename=f"cleaned_{dataset.name}"
     )
+
+@router.get("/{dataset_id}/preview")
+def preview_dataset_records(
+    dataset_id: int,
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    """
+    Returns preview publication records from the database or cleaned dataset.
+    Permits instant data inspection in the frontend.
+    """
+    dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    if not dataset:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    # Check database Publication entities
+    pubs = (
+        db.query(Publication)
+        .filter(Publication.dataset_id == dataset_id)
+        .order_by(Publication.id.asc())
+        .limit(limit)
+        .all()
+    )
+    if pubs:
+        results = []
+        for p in pubs:
+            author_names = [pa.author.name for pa in p.authors if pa.author]
+            results.append({
+                "id": p.id,
+                "publication_id": p.publication_id or f"PUB{p.id:04d}",
+                "title": p.title,
+                "authors": "; ".join(author_names) if author_names else "",
+                "publication_year": p.publication_year,
+                "keywords": p.keywords_raw or "",
+                "doi": p.doi or "",
+                "source": p.source_venue or "",
+                "citation_count": p.citation_count
+            })
+        return results
+
+    # Fallback: load directly from file
+    target_file = dataset.cleaned_file_path or dataset.file_path
+    if not os.path.exists(target_file):
+        raise HTTPException(status_code=404, detail="Dataset data file not found")
+
+    from app.api.v1.analysis import load_records_from_csv
+    records = load_records_from_csv(target_file)
+    return records[:limit]
+

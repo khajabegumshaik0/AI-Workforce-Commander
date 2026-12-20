@@ -82,3 +82,50 @@ def test_sample_dataset_loading_and_analysis_flow():
     top_json = res_topsis.json()
     assert len(top_json["rankings"]) > 0
     assert top_json["rankings"][0]["rank"] == 1
+
+    # 8. Test dataset preview endpoint
+    res_prev = client.get(f"/api/v1/datasets/{dataset_id}/preview?limit=5")
+    assert res_prev.status_code == 200
+    prev_json = res_prev.json()
+    assert len(prev_json) > 0
+    assert "title" in prev_json[0]
+    assert "authors" in prev_json[0]
+
+    # 9. Test dataset summary endpoint
+    res_summ = client.get(f"/api/v1/datasets/{dataset_id}/summary")
+    assert res_summ.status_code == 200
+    summ_json = res_summ.json()
+    assert "top_authors" in summ_json
+    assert "publications_by_year" in summ_json
+
+    # 10. Test export analysis CSV endpoint
+    res_csv = client.get(f"/api/v1/analysis/{analysis_id}/export-csv")
+    assert res_csv.status_code == 200
+    assert "text/csv" in res_csv.headers.get("content-type", "")
+
+    # 11. Test PDF report generation & download
+    res_rep = client.post(
+        f"/api/v1/reports/{analysis_id}/generate",
+        json={"analysis_id": analysis_id, "title": "Automated Test Report", "include_ai_narrative": True}
+    )
+    assert res_rep.status_code == 200
+    rep_json = res_rep.json()
+    assert "report_id" in rep_json
+    assert "download_url" in rep_json
+    report_id = rep_json["report_id"]
+
+    res_dl = client.get(f"/api/v1/reports/{report_id}/download")
+    assert res_dl.status_code == 200
+    assert "application/pdf" in res_dl.headers.get("content-type", "")
+
+    # 12. Test LLM chat with context and deterministic fallback
+    res_chat = client.post(
+        "/api/v1/llm/chat",
+        json={"question": "Who has the highest degree centrality and betweenness?", "analysis_id": analysis_id}
+    )
+    assert res_chat.status_code == 200
+    chat_json = res_chat.json()
+    assert "answer" in chat_json
+    assert len(chat_json["answer"]) > 20
+    assert "model_used" in chat_json
+
